@@ -8,3 +8,24 @@ SilverStripe\Core\Injector\Injector:
 SilverStripe\SiteConfig\SiteConfig:
   extensions:
     - DiveShop365\Lighthouse\Extension\LighthouseSiteConfigExtension
+
+---
+Name: diveshop365-lighthouse-scheduled-jobs
+After:
+  - '#queuedjobssettings'
+---
+# Safety net for the weekly rescan: the queue runner recreates it if no active
+# instance exists. The job normally re-queues itself in afterComplete().
+SilverStripe\Core\Injector\Injector:
+  Symbiote\QueuedJobs\Services\QueuedJobService:
+    properties:
+      defaultJobs:
+        LighthouseWeeklyRescan:
+          type: 'DiveShop365\Lighthouse\Job\LighthouseWeeklyRescanJob'
+          filter:
+            JobTitle: 'Lighthouse — Weekly full-site rescan'
+          construct:
+            noop: true
+          startDateFormat: 'Y-m-d H:i:s'
+          startTimeString: 'next sunday 02:00'
+          recreate: 1

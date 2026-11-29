@@ -69,9 +69,23 @@ class LighthouseExtension extends Extension
         }
     }
 
+    /**
+     * Whether Google can usefully audit this record. True by default; apps veto
+     * records it cannot reach (e.g. pages behind a login) by implementing
+     * updateCanLighthouseScan(bool &$can) on an extension of the record.
+     * Used by both the save/publish trigger and the weekly rescan.
+     */
+    public function canLighthouseScan(): bool
+    {
+        $can = true;
+        $this->getOwner()->extend('updateCanLighthouseScan', $can);
+
+        return $can;
+    }
+
     private function queueScan(): void
     {
-        if (!SiteConfig::current_site_config()->LighthouseApiKey) {
+        if (!SiteConfig::current_site_config()->LighthouseApiKey || !$this->canLighthouseScan()) {
             return;
         }
         $id = $this->getOwner()->ID;

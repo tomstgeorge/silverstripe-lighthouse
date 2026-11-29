@@ -42,9 +42,13 @@ class LighthouseJob extends AbstractQueuedJob
         $this->isComplete = true;
     }
 
-    public static function queue(int $recordID, string $strategy = 'mobile', string $className = SiteTree::class): void
-    {
+    public static function queue(
+        int $recordID,
+        string $strategy = 'mobile',
+        string $className = SiteTree::class,
+        ?string $startAfter = null
+    ): void {
         $job = new self($recordID, $strategy, $className);
-        Injector::inst()->get(QueuedJobService::class)->queueJob($job);
+        Injector::inst()->get(QueuedJobService::class)->queueJob($job, $startAfter);
     }
 }
