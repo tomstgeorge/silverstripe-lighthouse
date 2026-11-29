@@ -15,6 +15,11 @@
             "DiveShop365\\Lighthouse\\": "src/"
         }
     },
+    "autoload-dev": {
+        "psr-4": {
+            "DiveShop365\\Lighthouse\\Tests\\": "tests/php/"
+        }
+    },
     "extra": {
         "expose": [],
         "installer-name": "diveshop365/silverstripe-lighthouse"

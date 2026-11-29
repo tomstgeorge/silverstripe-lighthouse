@@ -6,6 +6,7 @@ namespace DiveShop365\Lighthouse\Service;
 
 use DiveShop365\Lighthouse\Model\LighthouseScore;
 use GuzzleHttp\Client;
+use GuzzleHttp\ClientInterface;
 use SilverStripe\Control\Director;
 use SilverStripe\Core\Environment;
 use SilverStripe\ORM\DataObject;
@@ -14,6 +15,13 @@ use SilverStripe\SiteConfig\SiteConfig;
 class PageSpeedService
 {
     private const API_URL = 'https://www.googleapis.com/pagespeedonline/v5/runPagespeed';
+
+    private ClientInterface $client;
+
+    public function __construct(?ClientInterface $client = null)
+    {
+        $this->client = $client ?? new Client(['timeout' => 120]);
+    }
 
     public function fetchAndStore(DataObject $record, string $strategy = 'mobile'): ?LighthouseScore
     {
@@ -27,14 +35,13 @@ class PageSpeedService
             return null;
         }
 
-        $client = new Client(['timeout' => 120]);
         $queryString = http_build_query([
-            'url' => $url,
+            'url' => $this->withAuditToken($url),
             'key' => $apiKey,
             'strategy' => $strategy,
         ]) . '&category=performance&category=accessibility&category=best-practices&category=seo';
 
-        $response = $client->get(self::API_URL . '?' . $queryString);
+        $response = $this->client->request('GET', self::API_URL . '?' . $queryString);
 
         $data = json_decode((string) $response->getBody(), true);
         $categories = $data['lighthouseResult']['categories'] ?? [];
@@ -80,13 +87,23 @@ class PageSpeedService
             return null;
         }
 
-        // Append audit bypass token for non-live environments behind auth
+        return $url;
+    }
+
+    /**
+     * The URL PageSpeed should load: the page URL plus the audit bypass token
+     * on non-live environments behind auth. Only ever sent to PageSpeed, never
+     * stored, so saved scores keep the clean page URL.
+     */
+    private function withAuditToken(string $url): string
+    {
         $token = Environment::getEnv('AUDIT_BYPASS_TOKEN');
-        if ($token && !Director::isLive()) {
-            $separator = str_contains($url, '?') ? '&' : '?';
-            $url .= $separator . '_audit=' . urlencode($token);
+        if (!$token || Director::isLive()) {
+            return $url;
         }
 
-        return $url;
+        $separator = str_contains($url, '?') ? '&' : '?';
+
+        return $url . $separator . '_audit=' . urlencode($token);
     }
 }
