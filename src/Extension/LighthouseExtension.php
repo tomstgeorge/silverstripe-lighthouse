@@ -104,6 +104,7 @@ class LighthouseExtension extends Extension
                         <th style="text-align:left;padding:4px">Accessibility</th><td style="padding:4px">%s</td></tr>
                     <tr><th style="text-align:left;padding:4px">Best Practices</th><td style="padding:4px">%s</td>
                         <th style="text-align:left;padding:4px">SEO</th><td style="padding:4px">%s</td></tr>
+                    <tr><th style="text-align:left;padding:4px">Agentic Browsing</th><td style="padding:4px">%s</td></tr>
                 </table>
                 <hr style="margin:8px 0">
                 <small>FCP: %s | LCP: %s | CLS: %s | TBT: %s | Speed Index: %s</small>
@@ -114,6 +115,7 @@ class LighthouseExtension extends Extension
             $this->badge($score->Accessibility),
             $this->badge($score->BestPractices),
             $this->badge($score->SEO),
+            $score->getAgenticFraction() !== '' ? htmlspecialchars($score->getAgenticFraction()) : '&ndash;',
             $score->FCP,
             $score->LCP,
             $score->CLS,

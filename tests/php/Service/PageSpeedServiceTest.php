@@ -73,6 +73,55 @@ class PageSpeedServiceTest extends SapphireTest
         $this->assertSame($link . '&_audit=' . self::TOKEN, $this->auditedUrl());
     }
 
+    public function testRequestsAgenticBrowsingCategory(): void
+    {
+        $this->service()->fetchAndStore($this->makePage(), 'mobile');
+
+        $this->assertContains('category=agentic-browsing', explode('&', $this->history[0]['request']->getUri()->getQuery()));
+    }
+
+    /**
+     * Mirrors Lighthouse's report fraction: an audit passes at score >= 0.9;
+     * manual, not-applicable, informative and hidden audits are not counted.
+     */
+    public function testStoresAgenticBrowsingPassFraction(): void
+    {
+        $result = [
+            'categories' => ['agentic-browsing' => ['score' => 1, 'auditRefs' => [
+                ['id' => 'pass-binary', 'weight' => 1],
+                ['id' => 'fail-binary', 'weight' => 1],
+                ['id' => 'pass-numeric', 'weight' => 1],
+                ['id' => 'not-applicable', 'weight' => 1],
+                ['id' => 'manual', 'weight' => 0],
+                ['id' => 'informative', 'weight' => 0],
+                ['id' => 'hidden', 'weight' => 1, 'group' => 'hidden'],
+            ]]],
+            'audits' => [
+                'pass-binary'    => ['score' => 1, 'scoreDisplayMode' => 'binary'],
+                'fail-binary'    => ['score' => 0, 'scoreDisplayMode' => 'binary'],
+                'pass-numeric'   => ['score' => 0.95, 'scoreDisplayMode' => 'numeric'],
+                'not-applicable' => ['score' => null, 'scoreDisplayMode' => 'notApplicable'],
+                'manual'         => ['score' => null, 'scoreDisplayMode' => 'manual'],
+                'informative'    => ['score' => null, 'scoreDisplayMode' => 'informative'],
+                'hidden'         => ['score' => 0, 'scoreDisplayMode' => 'binary'],
+            ],
+        ];
+
+        $score = $this->service($result)->fetchAndStore($this->makePage(), 'mobile');
+
+        $this->assertSame(2, (int) $score->AgenticPassed);
+        $this->assertSame(3, (int) $score->AgenticAudits);
+        $this->assertSame('2/3', $score->getAgenticFraction());
+    }
+
+    public function testAgenticFractionIsBlankWhenCategoryMissing(): void
+    {
+        $score = $this->service()->fetchAndStore($this->makePage(), 'mobile');
+
+        $this->assertSame(0, (int) $score->AgenticAudits);
+        $this->assertSame('', $score->getAgenticFraction());
+    }
+
     private function makePage(): SiteTree
     {
         $page = SiteTree::create(['Title' => 'Audited', 'URLSegment' => 'audited']);
@@ -81,10 +130,11 @@ class PageSpeedServiceTest extends SapphireTest
         return $page;
     }
 
-    private function service(): PageSpeedService
+    /** @param array<string, mixed> $lighthouseResult */
+    private function service(array $lighthouseResult = ['categories' => [], 'audits' => []]): PageSpeedService
     {
         $stack = HandlerStack::create(new MockHandler([
-            new Response(200, [], (string) json_encode(['lighthouseResult' => ['categories' => [], 'audits' => []]])),
+            new Response(200, [], (string) json_encode(['lighthouseResult' => $lighthouseResult])),
         ]));
         $stack->push(Middleware::history($this->history));
 

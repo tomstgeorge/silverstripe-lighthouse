@@ -18,6 +18,9 @@ class LighthouseScore extends DataObject
         'Accessibility' => 'Int',
         'BestPractices' => 'Int',
         'SEO' => 'Int',
+        // Agentic Browsing has no 0-100 score; Lighthouse reports passed/total.
+        'AgenticPassed' => 'Int',
+        'AgenticAudits' => 'Int',
         'FCP' => 'Varchar(20)',
         'LCP' => 'Varchar(20)',
         'CLS' => 'Varchar(20)',
@@ -40,5 +43,14 @@ class LighthouseScore extends DataObject
         'Accessibility' => 'Accessibility',
         'BestPractices' => 'Best Practices',
         'SEO' => 'SEO',
+        'AgenticFraction' => 'Agentic',
     ];
+
+    /** "passed/total" for the Agentic Browsing category, or '' when it was not scored. */
+    public function getAgenticFraction(): string
+    {
+        $audits = (int) $this->AgenticAudits;
+
+        return $audits > 0 ? sprintf('%d/%d', (int) $this->AgenticPassed, $audits) : '';
+    }
 }

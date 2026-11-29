@@ -16,6 +16,9 @@ class PageSpeedService
 {
     private const API_URL = 'https://www.googleapis.com/pagespeedonline/v5/runPagespeed';
 
+    /** Lighthouse's pass threshold for an audit score (report-utils RATINGS.PASS). */
+    private const AUDIT_PASS_SCORE = 0.9;
+
     private ClientInterface $client;
 
     public function __construct(?ClientInterface $client = null)
@@ -39,7 +42,8 @@ class PageSpeedService
             'url' => $this->withAuditToken($url),
             'key' => $apiKey,
             'strategy' => $strategy,
-        ]) . '&category=performance&category=accessibility&category=best-practices&category=seo';
+        ]) . '&category=performance&category=accessibility&category=best-practices&category=seo'
+            . '&category=agentic-browsing';
 
         $response = $this->client->request('GET', self::API_URL . '?' . $queryString);
 
@@ -56,6 +60,10 @@ class PageSpeedService
         $score->Accessibility = (int) round(($categories['accessibility']['score'] ?? 0) * 100);
         $score->BestPractices = (int) round(($categories['best-practices']['score'] ?? 0) * 100);
         $score->SEO = (int) round(($categories['seo']['score'] ?? 0) * 100);
+        [$score->AgenticPassed, $score->AgenticAudits] = $this->categoryFraction(
+            $categories['agentic-browsing'] ?? [],
+            $audits
+        );
         $score->FCP = $audits['first-contentful-paint']['displayValue'] ?? '';
         $score->LCP = $audits['largest-contentful-paint']['displayValue'] ?? '';
         $score->CLS = $audits['cumulative-layout-shift']['displayValue'] ?? '';
@@ -66,6 +74,34 @@ class PageSpeedService
         $score->write();
 
         return $score;
+    }
+
+    /**
+     * [passed, counted] audits for a fraction-scored category, computed the way
+     * Lighthouse's report does (calculateCategoryFraction): hidden, manual,
+     * not-applicable and informative audits are not counted.
+     *
+     * @param array<string, mixed> $category
+     * @param array<string, mixed> $audits
+     * @return array{0:int, 1:int}
+     */
+    private function categoryFraction(array $category, array $audits): array
+    {
+        $passed = 0;
+        $counted = 0;
+        foreach ($category['auditRefs'] ?? [] as $ref) {
+            $audit = $audits[$ref['id'] ?? ''] ?? [];
+            $mode = $audit['scoreDisplayMode'] ?? '';
+            if (($ref['group'] ?? '') === 'hidden' || in_array($mode, ['manual', 'notApplicable', 'informative'], true)) {
+                continue;
+            }
+            $counted++;
+            if ($mode !== 'error' && (float) ($audit['score'] ?? 0) >= self::AUDIT_PASS_SCORE) {
+                $passed++;
+            }
+        }
+
+        return [$passed, $counted];
     }
 
     private function resolveUrl(DataObject $record): ?string
